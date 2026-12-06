@@ -93,9 +93,9 @@ export class Hub {
 
   get connections() { return this.open; }
 
-  /** Health report for monitoring. */
+  /** Health report for monitoring: is it up, and which version. No activity numbers (those are in stats()). */
   health() {
-    return { ok: true, server: 'lycius-server', version: this.opts.version, protocol: PROTOCOL_VERSION, connections: this.open, rooms: this.rooms.count, games: this.rooms.playing };
+    return { ok: true, server: 'lycius-server', version: this.opts.version, protocol: PROTOCOL_VERSION };
   }
 
   /** A new connection: returns what to call with its messages and when it closes. */

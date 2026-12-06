@@ -33,6 +33,9 @@ describe('server', () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.protocol).toBe(PROTOCOL_VERSION);
+    // Public: no activity numbers.
+    expect(body.connections).toBeUndefined();
+    expect(body.rooms).toBeUndefined();
   });
 
   it('welcomes a game that speaks its protocol', async () => {
