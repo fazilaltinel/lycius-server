@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { ClientMessage, ErrorCode, MAX_SLOTS, ServerMessage, SlotInfo, TICK_HZ } from './protocol.js';
 
 /** A connected player, as the rooms see it. */
@@ -254,7 +253,8 @@ export class Rooms {
     if (this.rooms.size >= this.maxRooms) return null;
     let code = '';
     do {
-      code = Array.from({ length: 5 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+      const bytes = crypto.getRandomValues(new Uint8Array(5));
+      code = Array.from(bytes, (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join('');
     } while (this.rooms.has(code));
     const room = new Room(code, host, (r) => this.rooms.delete(r.code));
     this.rooms.set(code, room);

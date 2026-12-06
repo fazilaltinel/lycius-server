@@ -39,7 +39,7 @@ To try it with the game, run the game's dev server (`npm run dev` in the game re
    - Don't add game rules or the simulation here. The order of commands is the only game state the server decides.
    - Keep each room's memory bounded.
 4. **Fairness.** Every player in a room receives exactly the same commands in exactly the same order, each turn.
-5. **Nothing personal in the repository.** Real server addresses, emails and keys go in `deploy.env` or `.env`, which are gitignored. Commit only the `.example` files.
+5. **Nothing personal in the repository.** Real server addresses, emails and keys go in `.env`, which is gitignored. Commit only `.env.example`.
 
 ## How to work on a feature
 
@@ -57,17 +57,26 @@ To try it with the game, run the game's dev server (`npm run dev` in the game re
 - **Few dependencies.** Ask before adding one.
 - **Log briefly,** without personal data: no IP addresses in normal logs.
 
+## Structure
+
+- `src/protocol.ts`: every message, and the checks on incoming ones.
+- `src/rooms.ts`: rooms, the lobby and the lockstep turns. No ties to any runtime.
+- `src/hub.ts`: what happens on each connection (handshake, rate limits, creating and joining rooms). No ties to any runtime either.
+- `src/server.ts` and `src/main.ts`: the Node server that serves the hub over WebSockets.
+- `src/index.ts`: the building blocks for anyone embedding the server in another host.
+
+Keep `rooms.ts`, `hub.ts` and `protocol.ts` free of Node-only APIs: use web-standard ones such as `crypto.getRandomValues` and `setTimeout`.
+
 ## Deploying
 
-- **Anyone can self-host:** follow "Host your own server" in `README.md` (Docker Compose with Caddy for HTTPS).
-- **The official server** is deployed with `./scripts/deploy.sh`, which reads the gitignored `deploy.env`. Only the maintainer deploys it. Don't run it unless the maintainer asks you to.
+Anyone can host the server: follow "Host your own server" in `README.md` (Docker Compose with Caddy for HTTPS). Don't deploy, or change a deployment, unless the maintainer asks.
 
 ## Git and pull requests
 
 - Work on a branch named for the feature. Never commit directly to `main`.
 - The maintainer reviews and merges. Don't merge, push to `main`, deploy or publish unless asked.
 - Plain, descriptive commit messages.
-- Never commit secrets, `.env` or `deploy.env` files, personal email addresses or machine-specific paths.
+- Never commit secrets, `.env` files, personal email addresses or machine-specific paths.
 
 ## Name and logo
 

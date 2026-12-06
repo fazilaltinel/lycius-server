@@ -12,7 +12,7 @@ Only contribute work you have the right to share.
 
 Open an issue with:
 - what happened and what you expected;
-- the server version (from `/health`), and whether it was the official server or your own;
+- the server version (from `/health`) and which server you were playing on;
 - the steps to see it again.
 
 ## Sending a change

@@ -23,7 +23,7 @@ The server listens on http://localhost:8787. Check it with http://localhost:8787
 
 You need a Linux machine with a public IP address and a domain name, for example `play.example.com`.
 
-1. **Point the domain at the machine.** Add a DNS `A` record for the domain with the machine's IP address. If you use Cloudflare, set it to "DNS only" (grey cloud).
+1. **Point the domain at the machine.** Add a DNS `A` record for the domain with the machine's IP address. If your DNS provider can proxy traffic, turn that off for this record.
 2. **Install Docker** on the machine (see [docs.docker.com/engine/install](https://docs.docker.com/engine/install/)).
 3. **Get the code and set it up:**
    ```bash

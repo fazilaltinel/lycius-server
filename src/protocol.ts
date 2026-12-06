@@ -67,7 +67,12 @@ export type ServerMessage =
   | { t: 'chat'; from: string; text: string }
   | { t: 'closed'; reason: string };
 
-export type ErrorCode = 'protocol' | 'bad-message' | 'handshake' | 'full' | 'no-room' | 'not-host' | 'not-ready' | 'started' | 'busy';
+/**
+ * `unavailable`: the server can't take more players or games right now (at
+ * capacity, or down for maintenance). The game tells the player online play is
+ * not available at the moment. A host can send it and close at any time.
+ */
+export type ErrorCode = 'protocol' | 'bad-message' | 'handshake' | 'full' | 'no-room' | 'not-host' | 'not-ready' | 'started' | 'unavailable';
 
 export const MAX_SLOTS = 4;
 const MAX_JSON = 4096;

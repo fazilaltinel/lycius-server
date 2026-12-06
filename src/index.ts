@@ -1,0 +1,8 @@
+/**
+ * The server's building blocks, for embedding it in another WebSocket host:
+ * create a Hub, and for each connection call `hub.connect(...)` and pass on its
+ * messages and its close (see server.ts for the Node version).
+ */
+export { Hub, UNAVAILABLE, type Connection, type ConnectionHandle, type HubOptions } from './hub.js';
+export { Room, Rooms, type Peer } from './rooms.js';
+export * from './protocol.js';

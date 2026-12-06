@@ -69,3 +69,16 @@ describe('server', () => {
     expect(first).toBeNull();
   });
 });
+
+describe('capacity', () => {
+  it('tells newcomers the server is unavailable when it is full', async () => {
+    const small = await startServer({ ...loadConfig({}), port: 0, maxConnections: 1 });
+    const open = (): Promise<WebSocket> => new Promise((r) => { const ws = new WebSocket(`ws://localhost:${small.port()}/ws`, { origin: ORIGIN }); ws.on('open', () => r(ws)); });
+    const first = await open();
+    const second = new WebSocket(`ws://localhost:${small.port()}/ws`, { origin: ORIGIN });
+    const msg = await new Promise<any>((r) => second.on('message', (d) => r(JSON.parse(d.toString()))));
+    expect(msg.code).toBe('unavailable');
+    first.close();
+    await small.close();
+  });
+});
