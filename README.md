@@ -4,7 +4,7 @@ The multiplayer server for [Lycius](https://github.com/fazilaltinel/lycius), the
 
 The server is small. Each player's browser runs the game itself; the server only connects the players. It runs the lobbies and passes every player's orders to everyone in the same order (a "lockstep relay"), so one small machine can host many games.
 
-> **Status:** early work for milestone 12. Today the server accepts connections and checks the game's protocol version. Lobbies and the relay come next.
+> **Status:** in progress. Rooms, the lobby and the lockstep relay work and are tested with the game. Rejoining after a dropped connection and a list of open games come next.
 
 ## Run it on your computer
 
