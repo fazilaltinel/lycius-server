@@ -7,7 +7,8 @@ import { LyciusServer, startServer } from '../src/server.js';
 let server: LyciusServer;
 
 beforeAll(async () => {
-  server = await startServer({ ...loadConfig({}), port: 0 });
+  // A one-second grace period, so tests of dropped connections stay quick.
+  server = await startServer({ ...loadConfig({}), port: 0, rejoinSeconds: 1 });
 });
 afterAll(() => server.close());
 
@@ -132,7 +133,7 @@ describe('lobby', () => {
     a.close(); b.close();
   });
 
-  it('tells everyone when the game states drift apart', async () => {
+  it('repairs a desync once by rebuilding from the turns, then tells everyone if it happens again', async () => {
     const { a, b } = await twoInRoom();
     b.send({ t: 'ready', ready: true });
     await a.room();
@@ -143,8 +144,14 @@ describe('lobby', () => {
     b.send({ t: 'hash', tick: 1, hash: 111 });
     a.send({ t: 'hash', tick: 2, hash: 111 });
     b.send({ t: 'hash', tick: 2, hash: 222 });
+    // First time: everyone rebuilds from the first tick.
+    const ra = await a.next('resume'), rb = await b.next('resume');
+    expect([ra.reason, rb.reason, ra.from, rb.you]).toEqual(['resync', 'resync', 0, 1]);
+    await a.next('turn', (m) => m.tick >= 4);
+    a.send({ t: 'hash', tick: 4, hash: 1 });
+    b.send({ t: 'hash', tick: 4, hash: 2 });
     const d = await b.next('desync');
-    expect(d.tick).toBe(2);
+    expect(d.tick).toBe(4);
     a.close(); b.close();
   });
 
@@ -154,7 +161,7 @@ describe('lobby', () => {
     await a.room();
     a.send({ t: 'start' });
     await a.next('start');
-    b.close();
+    b.send({ t: 'leave' });
     const left = await a.next('left');
     expect(left.slot).toBe(1);
     const t = await a.next('turn', (m) => m.cmds.some(([, c]) => c.type === 'surrender'));
@@ -184,10 +191,92 @@ describe('lobby', () => {
     expect(during.gamesStarted).toBe(before.gamesStarted + 1);
     expect(during.players).toBe(before.players + 2);
     expect(during.now.games).toBeGreaterThanOrEqual(1);
-    a.close(); b.close();
+    a.send({ t: 'leave' }); b.send({ t: 'leave' });
     await new Promise((r) => setTimeout(r, 100));
     const after = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
     expect(after.gamesEnded).toBe(before.gamesEnded + 1);
     expect(JSON.stringify(after)).not.toContain('Ada');
+  });
+
+  it('lets a player whose connection dropped rejoin and catch up', async () => {
+    const a = await Player.connect();
+    a.send({ t: 'create', name: 'Ada' });
+    const { code } = await a.next('room');
+    const b = await Player.connect();
+    b.send({ t: 'join', code, name: 'Bo' });
+    const seat = await b.next('seat');
+    await b.next('room');
+    b.send({ t: 'ready', ready: true });
+    await a.room();
+    a.send({ t: 'start' });
+    await b.next('start');
+    a.send({ t: 'cmd', cmd: { type: 'stop', ids: [7] } });
+    const withCmd = await a.next('turn', (m) => m.cmds.length > 0);
+    b.close();
+    expect((await a.next('away')).name).toBe('Bo');
+    // Back with the seat token, after a page reload (from the first tick).
+    const b2 = await Player.connect();
+    b2.send({ t: 'rejoin', code, token: seat.token, from: 0 });
+    const r = await b2.next('resume');
+    expect(r.reason).toBe('rejoin');
+    expect(r.you).toBe(1);
+    expect(r.turns).toContainEqual([withCmd.tick, withCmd.cmds]);
+    expect(r.tick).toBeGreaterThanOrEqual(withCmd.tick);
+    expect((await a.next('back')).name).toBe('Bo');
+    // A wrong token gets nothing.
+    const c = await Player.connect();
+    c.send({ t: 'rejoin', code, token: 'nope', from: 0 });
+    expect((await c.next('error')).code).toBe('no-seat');
+    a.close(); b2.close(); c.close();
+  });
+
+  it('surrenders a player who does not come back in time', async () => {
+    const { a, b } = await twoInRoom();
+    b.send({ t: 'ready', ready: true });
+    await a.room();
+    a.send({ t: 'start' });
+    await a.next('start');
+    b.close();
+    await a.next('away');
+    const t = await a.next('turn', (m) => m.cmds.some(([, c]) => c.type === 'surrender'));
+    expect(t.cmds).toContainEqual([1, { type: 'surrender' }]);
+    expect((await a.next('left')).slot).toBe(1);
+    a.close();
+  });
+
+  it('lists open games, unless the host hides theirs', async () => {
+    const a = await Player.connect();
+    a.send({ t: 'create', name: 'Listed', listed: true });
+    const { code } = await a.next('room');
+    a.send({ t: 'settings', settings: { mapType: 'cyclades' } });
+    const h = await Player.connect();
+    h.send({ t: 'create', name: 'Hidden', listed: false });
+    const hidden = await h.next('room');
+    const v = await Player.connect();
+    v.send({ t: 'list' });
+    const games = (await v.next('games')).games;
+    expect(games.find((g) => g.code === code)).toMatchObject({ host: 'Listed', players: 1, max: 4, mapType: 'cyclades' });
+    expect(games.some((g) => g.code === hidden.code)).toBe(false);
+    a.close(); h.close(); v.close();
+  });
+
+  it('in update mode, no new games start but running ones carry on', async () => {
+    const { a, b } = await twoInRoom();
+    b.send({ t: 'ready', ready: true });
+    await a.room();
+    a.send({ t: 'start' });
+    await a.next('start');
+    const lobby = await Player.connect();
+    lobby.send({ t: 'create', name: 'Late' });
+    await lobby.next('room');
+    // Reach the hub through the Node server's rooms: switch on update mode.
+    server.rooms.draining = true;
+    const c = await Player.connect();
+    c.send({ t: 'create', name: 'New' });
+    expect((await c.next('error')).code).toBe('unavailable');
+    const before = (await a.next('turn')).tick;
+    expect((await a.next('turn', (m) => m.tick > before + 2)).tick).toBeGreaterThan(before);
+    server.rooms.draining = false;
+    a.close(); b.close(); lobby.close(); c.close();
   });
 });

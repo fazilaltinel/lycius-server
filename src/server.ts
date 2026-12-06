@@ -21,7 +21,7 @@ export interface LyciusServer {
  * /ws, where each connection is handed to the hub (see hub.ts).
  */
 export function startServer(config: Config): Promise<LyciusServer> {
-  const hub = new Hub({ version: VERSION, maxRooms: config.maxRooms, handshakeSeconds: config.handshakeSeconds, maxConnections: config.maxConnections });
+  const hub = new Hub({ version: VERSION, maxRooms: config.maxRooms, handshakeSeconds: config.handshakeSeconds, maxConnections: config.maxConnections, rejoinSeconds: config.rejoinSeconds });
   const http = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });

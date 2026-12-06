@@ -25,6 +25,8 @@ export interface HubOptions {
   events?: RoomEvents;
   /** Optional: told whenever someone connects (with how many are connected now). */
   connected?(open: number): void;
+  /** Seconds a player whose connection dropped may take to rejoin (default 60). */
+  rejoinSeconds?: number;
 }
 
 /** Counts since the server started. Only numbers: nothing about who played. */
@@ -42,6 +44,8 @@ export interface HubStats {
 
 /** What players are told when the server can't take them. */
 export const UNAVAILABLE = 'Online play is not available at the moment. Please try again later.';
+/** What players are told while the server gets ready to restart. */
+export const RESTARTING = 'The server is about to restart for an update. Please try again in a few minutes.';
 
 /** Most messages one connection may send per second; beyond that they are dropped. */
 const MAX_MESSAGES_PER_SECOND = 60;
@@ -53,6 +57,7 @@ const ERROR_TEXT: Record<string, string> = {
   full: 'The game is full.',
   'bad-message': 'That request was not valid.',
   'no-room': 'You are not in a game.',
+  unavailable: RESTARTING,
 };
 
 /**
@@ -83,12 +88,22 @@ export class Hub {
         this.counts.minutesPlayed += minutes;
         outer.gameEnded?.(minutes, humans);
       },
-    });
+    }, opts.rejoinSeconds);
   }
 
+  /**
+   * Update mode: no new games start (lobbies and newcomers are told the server
+   * is about to restart); games in progress carry on. Restart once none are left.
+   */
+  setDraining(on: boolean) {
+    this.rooms.draining = on;
+  }
+
+  get draining() { return this.rooms.draining; }
+
   /** Counts since the server started, and what is happening now. */
-  stats(): HubStats & { now: { connections: number; rooms: number; games: number } } {
-    return { ...this.counts, minutesPlayed: Math.round(this.counts.minutesPlayed), now: { connections: this.open, rooms: this.rooms.count, games: this.rooms.playing } };
+  stats(): HubStats & { now: { connections: number; rooms: number; games: number; draining: boolean } } {
+    return { ...this.counts, minutesPlayed: Math.round(this.counts.minutesPlayed), now: { connections: this.open, rooms: this.rooms.count, games: this.rooms.playing, draining: this.rooms.draining } };
   }
 
   get connections() { return this.open; }
@@ -153,10 +168,19 @@ export class Hub {
           case 'create': {
             if (peer.room) peer.room.leave(peer);
             peer.name = msg.name;
-            if (!rooms.create(peer)) send({ t: 'error', code: 'unavailable', message: UNAVAILABLE });
+            if (!rooms.create(peer, msg.listed ?? true)) send({ t: 'error', code: 'unavailable', message: rooms.draining ? RESTARTING : UNAVAILABLE });
             else peer.room!.handle(peer, { t: 'ready', ready: false });
             return;
           }
+          case 'rejoin': {
+            const room = rooms.get(msg.code);
+            const err = room ? room.rejoin(peer, msg.token, msg.from) : 'no-seat';
+            if (err) send({ t: 'error', code: 'no-seat', message: 'That game is no longer running.' });
+            return;
+          }
+          case 'list':
+            send({ t: 'games', games: rooms.open() });
+            return;
           case 'join': {
             const room = rooms.get(msg.code);
             if (!room) { send({ t: 'error', code: 'no-room', message: `No game with the code ${msg.code}.` }); return; }
@@ -167,7 +191,7 @@ export class Hub {
             return;
           }
           case 'leave':
-            peer.room?.leave(peer);
+            peer.room?.leave(peer, true);
             return;
         }
         if (!peer.room) { send({ t: 'error', code: 'no-room', message: 'Create or join a game first.' }); return; }
@@ -179,7 +203,8 @@ export class Hub {
         closed = true;
         this.open--;
         clearTimeout(timer);
-        peer.room?.leave(peer);
+        // A dropped connection: in a running game the player has a minute to rejoin.
+        peer.room?.leave(peer, false);
       },
     };
   }

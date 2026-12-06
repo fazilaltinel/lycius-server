@@ -10,6 +10,8 @@ export interface Config {
   handshakeSeconds: number;
   /** Most rooms (lobbies and games) at once. */
   maxRooms: number;
+  /** Seconds a player whose connection dropped may take to rejoin a game. */
+  rejoinSeconds: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -20,5 +22,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxConnections: Number(env.MAX_CONNECTIONS ?? 2000),
     handshakeSeconds: Number(env.HANDSHAKE_SECONDS ?? 10),
     maxRooms: Number(env.MAX_ROOMS ?? 500),
+    rejoinSeconds: Number(env.REJOIN_SECONDS ?? 60),
   };
 }

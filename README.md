@@ -4,7 +4,6 @@ The multiplayer server for [Lycius](https://github.com/fazilaltinel/lycius), the
 
 The server is small. Each player's browser runs the game itself; the server only connects the players. It runs the lobbies and passes every player's orders to everyone in the same order (a "lockstep relay"), so one small machine can host many games.
 
-> **Status:** in progress. Rooms, the lobby and the lockstep relay work and are tested with the game. Rejoining after a dropped connection and a list of open games come next.
 
 ## Run it on your computer
 
@@ -54,6 +53,7 @@ A changed version must keep the protocol version in step with the game it serves
 | `ALLOWED_ORIGINS` | lycius.io and localhost | Game addresses allowed to connect, comma-separated |
 | `MAX_CONNECTIONS` | `2000` | Most players connected at once |
 | `HANDSHAKE_SECONDS` | `10` | Time a new connection has to introduce itself |
+| `REJOIN_SECONDS` | `60` | Time a player whose connection dropped has to rejoin before being surrendered |
 
 ## Help make it better
 
