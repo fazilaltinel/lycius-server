@@ -17,7 +17,10 @@ npm install
 npm run dev
 ```
 
-The server listens on http://localhost:8787. Check it with http://localhost:8787/health. The game connects to `ws://localhost:8787/ws`.
+The server listens on http://localhost:8787. The game connects to `ws://localhost:8787/ws`.
+
+- http://localhost:8787/health: is it up, and how many players and games are on it now.
+- http://localhost:8787/stats: counts since the server started (connections, games started and ended, players, minutes played, peaks). Only numbers: the server keeps nothing about who played.
 
 ## Host your own server
 

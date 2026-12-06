@@ -14,6 +14,14 @@ const HASH_WINDOW = 60;
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** What a host may want to count or store. Only numbers: no names or addresses. */
+export interface RoomEvents {
+  /** A game started: how many players, and how many of them are people. */
+  gameStarted?(players: number, humans: number): void;
+  /** A started game ended (everyone left): minutes it ran, and how many people played it. */
+  gameEnded?(minutes: number, humans: number): void;
+}
+
 interface Slot extends SlotInfo {
   peer: Peer | null;
   /** A human who has left a running game: surrendered, no longer reports hashes. */
@@ -37,7 +45,9 @@ export class Room {
   private hashes = new Map<number, Map<number, number>>();
   private desynced = false;
 
-  constructor(code: string, host: Peer, private onEmpty: (room: Room) => void) {
+  private startedAt = 0;
+
+  constructor(code: string, host: Peer, private onEmpty: (room: Room) => void, private events: RoomEvents = {}) {
     this.code = code;
     this.host = host;
     this.addHuman(host);
@@ -193,6 +203,8 @@ export class Room {
 
   private begin() {
     this.started = true;
+    this.startedAt = Date.now();
+    this.events.gameStarted?.(this.slots.length, this.slots.filter((s) => s.kind === 'human').length);
     const slots = this.info();
     for (const [i, s] of this.slots.entries()) s.peer?.send({ t: 'start', you: i, slots, settings: this.settings });
     this.timer = setInterval(() => this.step(), 1000 / TICK_HZ);
@@ -236,6 +248,7 @@ export class Room {
   }
 
   stop() {
+    if (this.timer) this.events.gameEnded?.((Date.now() - this.startedAt) / 60000, this.slots.filter((s) => s.kind === 'human').length);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
   }
@@ -245,7 +258,14 @@ export class Room {
 export class Rooms {
   private rooms = new Map<string, Room>();
 
-  constructor(private maxRooms = 500) {}
+  constructor(private maxRooms = 500, private events: RoomEvents = {}) {}
+
+  /** Rooms with a game in progress. */
+  get playing() {
+    let n = 0;
+    for (const r of this.rooms.values()) if (r.started) n++;
+    return n;
+  }
 
   get count() { return this.rooms.size; }
 
@@ -256,7 +276,7 @@ export class Rooms {
       const bytes = crypto.getRandomValues(new Uint8Array(5));
       code = Array.from(bytes, (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join('');
     } while (this.rooms.has(code));
-    const room = new Room(code, host, (r) => this.rooms.delete(r.code));
+    const room = new Room(code, host, (r) => this.rooms.delete(r.code), this.events);
     this.rooms.set(code, room);
     return room;
   }

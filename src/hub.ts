@@ -1,5 +1,5 @@
 import { parseClient, PROTOCOL_VERSION, ServerMessage } from './protocol.js';
-import { Peer, Rooms } from './rooms.js';
+import { Peer, RoomEvents, Rooms } from './rooms.js';
 
 /** A WebSocket as the hub sees it: any server or runtime can provide one. */
 export interface Connection {
@@ -21,6 +21,23 @@ export interface HubOptions {
   handshakeSeconds: number;
   /** Most connections at once; beyond that, newcomers are told the server is unavailable. */
   maxConnections: number;
+  /** Optional: told when games start and end, for hosts that keep statistics. */
+  events?: RoomEvents;
+  /** Optional: told whenever someone connects (with how many are connected now). */
+  connected?(open: number): void;
+}
+
+/** Counts since the server started. Only numbers: nothing about who played. */
+export interface HubStats {
+  since: string;
+  connections: number;
+  peakConnections: number;
+  gamesStarted: number;
+  gamesEnded: number;
+  /** People in started games (one per player per game). */
+  players: number;
+  minutesPlayed: number;
+  peakGames: number;
 }
 
 /** What players are told when the server can't take them. */
@@ -47,16 +64,38 @@ const ERROR_TEXT: Record<string, string> = {
 export class Hub {
   readonly rooms: Rooms;
   private open = 0;
+  private counts: HubStats = {
+    since: new Date().toISOString(), connections: 0, peakConnections: 0,
+    gamesStarted: 0, gamesEnded: 0, players: 0, minutesPlayed: 0, peakGames: 0,
+  };
 
   constructor(private opts: HubOptions) {
-    this.rooms = new Rooms(opts.maxRooms);
+    const outer = opts.events ?? {};
+    this.rooms = new Rooms(opts.maxRooms, {
+      gameStarted: (players, humans) => {
+        this.counts.gamesStarted++;
+        this.counts.players += humans;
+        this.counts.peakGames = Math.max(this.counts.peakGames, this.rooms.playing);
+        outer.gameStarted?.(players, humans);
+      },
+      gameEnded: (minutes, humans) => {
+        this.counts.gamesEnded++;
+        this.counts.minutesPlayed += minutes;
+        outer.gameEnded?.(minutes, humans);
+      },
+    });
+  }
+
+  /** Counts since the server started, and what is happening now. */
+  stats(): HubStats & { now: { connections: number; rooms: number; games: number } } {
+    return { ...this.counts, minutesPlayed: Math.round(this.counts.minutesPlayed), now: { connections: this.open, rooms: this.rooms.count, games: this.rooms.playing } };
   }
 
   get connections() { return this.open; }
 
   /** Health report for monitoring. */
   health() {
-    return { ok: true, server: 'lycius-server', version: this.opts.version, protocol: PROTOCOL_VERSION, connections: this.open, rooms: this.rooms.count };
+    return { ok: true, server: 'lycius-server', version: this.opts.version, protocol: PROTOCOL_VERSION, connections: this.open, rooms: this.rooms.count, games: this.rooms.playing };
   }
 
   /** A new connection: returns what to call with its messages and when it closes. */
@@ -68,6 +107,9 @@ export class Hub {
       return { message: () => {}, closed: () => {} };
     }
     this.open++;
+    this.counts.connections++;
+    this.counts.peakConnections = Math.max(this.counts.peakConnections, this.open);
+    this.opts.connected?.(this.open);
     const peer: Peer = { name: '', room: null, send };
     let greeted = false;
     let closed = false;

@@ -172,4 +172,22 @@ describe('lobby', () => {
     await new Promise((res) => setTimeout(res, 50));
     expect(server.rooms.count).toBe(before - 1);
   });
+
+  it('counts games, players and play time (numbers only)', async () => {
+    const before = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
+    const { a, b } = await twoInRoom();
+    b.send({ t: 'ready', ready: true });
+    await a.room();
+    a.send({ t: 'start' });
+    await a.next('start');
+    const during = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
+    expect(during.gamesStarted).toBe(before.gamesStarted + 1);
+    expect(during.players).toBe(before.players + 2);
+    expect(during.now.games).toBeGreaterThanOrEqual(1);
+    a.close(); b.close();
+    await new Promise((r) => setTimeout(r, 100));
+    const after = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
+    expect(after.gamesEnded).toBe(before.gamesEnded + 1);
+    expect(JSON.stringify(after)).not.toContain('Ada');
+  });
 });

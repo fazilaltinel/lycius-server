@@ -28,6 +28,11 @@ export function startServer(config: Config): Promise<LyciusServer> {
       res.end(JSON.stringify(hub.health()));
       return;
     }
+    if (req.method === 'GET' && req.url === '/stats') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(hub.stats()));
+      return;
+    }
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('Not found\n');
   });
