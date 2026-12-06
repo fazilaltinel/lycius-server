@@ -8,6 +8,8 @@ export interface Config {
   maxConnections: number;
   /** Seconds a new connection has to say hello. */
   handshakeSeconds: number;
+  /** Most rooms (lobbies and games) at once. */
+  maxRooms: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -17,5 +19,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .split(',').map((s) => s.trim()).filter(Boolean),
     maxConnections: Number(env.MAX_CONNECTIONS ?? 2000),
     handshakeSeconds: Number(env.HANDSHAKE_SECONDS ?? 10),
+    maxRooms: Number(env.MAX_ROOMS ?? 500),
   };
 }
