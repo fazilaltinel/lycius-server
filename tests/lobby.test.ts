@@ -192,8 +192,12 @@ describe('lobby', () => {
     expect(during.players).toBe(before.players + 2);
     expect(during.now.games).toBeGreaterThanOrEqual(1);
     a.send({ t: 'leave' }); b.send({ t: 'leave' });
-    await new Promise((r) => setTimeout(r, 100));
-    const after = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
+    // Wait (up to two seconds) for the server to record the end of the game.
+    let after = before;
+    for (let i = 0; i < 40 && after.gamesEnded <= before.gamesEnded; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      after = await (await fetch(`http://localhost:${server.port()}/stats`)).json();
+    }
     expect(after.gamesEnded).toBe(before.gamesEnded + 1);
     expect(JSON.stringify(after)).not.toContain('Ada');
   });
