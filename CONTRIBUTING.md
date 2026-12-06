@@ -20,7 +20,7 @@ Open an issue with:
 1. Open an issue first for anything bigger than a small fix, so we can agree on the approach.
 2. Fork the repository and make a branch.
 3. Run the server (`npm run dev`), and for anything the game uses, try it with the game connected to your local server.
-4. Run `npm run typecheck` and `npm test`. Both must pass.
+4. Run `npm run typecheck` and `npm test`. Both must pass. GitHub runs them again, with a build, on every push and pull request (`.github/workflows/checks.yml`).
 5. Open a pull request that explains what changed and why. Add a screenshot for anything visible.
 
 ## The rules the code depends on
